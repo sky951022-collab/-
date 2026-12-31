@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>虛擬鋼琴家 Virtual Pianist｜讓每個人在虛擬舞台彈出夢想</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Google Fonts (Noto Sans TC & Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- 載入 Font Awesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        space: {
+                            950: '#070614',
+                            900: '#0d0c22',
+                            800: '#1a103c',
+                        },
+                        neon: {
+                            cyan: '#00f2fe',
+                            purple: '#b54cff',
+                            gold: '#ffd166',
+                        }
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'float-delayed': 'float 7s ease-in-out 2s infinite',
+                        'pulse-glow': 'pulseGlow 3s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-14px)' },
+                        },
+                        pulseGlow: {
+                            '0%, 100%': { opacity: 0.55, transform: 'scale(1)' },
+                            '50%': { opacity: 0.9, transform: 'scale(1.05)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 深邃星空與霓虹背景 */
+        body {
+            background: radial-gradient(circle at 20% 10%, #241355 0%, #0d0c22 45%, #070614 100%);
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        /* 玻璃擬態卡片 */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.045);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.37);
+        }
+
+        .glass-card-hover {
+            transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .glass-card-hover:hover {
+            transform: translateY(-6px);
+            border-color: rgba(0, 242, 254, 0.45);
+            box-shadow: 0 12px 40px rgba(0, 242, 254, 0.18), 0 0 20px rgba(181, 76, 255, 0.15);
+        }
+
+        /* 漸層霓虹文字 */
+        .text-gradient-neon {
+            background: linear-gradient(135deg, #00f2fe 0%, #b54cff 55%, #ffd166 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* 漂浮音符動畫 */
+        @keyframes noteRise {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, 0) scale(0.8) rotate(0deg);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(calc(-50% + var(--drift, 0px)), -130px) scale(1.4) rotate(20deg);
+            }
+        }
+        .floating-note {
+            position: absolute;
+            pointer-events: none;
+            animation: noteRise 1.2s ease-out forwards;
+            text-shadow: 0 0 12px currentColor;
+            z-index: 30;
+        }
+
+        /* 互動鋼琴按鍵樣式 */
+        .piano-key-white {
+            background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 85%, #cbd5e1 100%);
+            border: 1px solid #94a3b8;
+            border-radius: 0 0 10px 10px;
+            transition: all 0.08s ease;
+        }
+        .piano-key-white.active, .piano-key-white:active {
+            background: linear-gradient(180deg, #00f2fe 0%, #38bdf8 100%);
+            transform: translateY(3px);
+            box-shadow: 0 0 24px rgba(0, 242, 254, 0.85), inset 0 0 10px rgba(255, 255, 255, 0.7);
+            color: #070614;
+        }
+        .piano-key-black {
+            background: linear-gradient(180deg, #1e1b4b 0%, #0f172a 85%, #020617 100%);
+            border: 1px solid rgba(181, 76, 255, 0.45);
+            border-radius: 0 0 8px 8px;
+            z-index: 10;
+            transition: all 0.08s ease;
+        }
+        .piano-key-black.active, .piano-key-black:active {
+            background: linear-gradient(180deg, #b54cff 0%, #ec4899 100%);
+            transform: translateY(3px);
+            box-shadow: 0 0 22px rgba(181, 76, 255, 0.9);
+        }
+
+        /* 背景星塵粒子層 */
+        .starfield {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            background-image: 
+                radial-gradient(2px 2px at 20px 30px, #ffffff, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 140px 170px, #00f2fe, rgba(0,0,0,0)),
+                radial-gradient(1.5px 1.5px at 290px 80px, #ffd166, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 410px 250px, #b54cff, rgba(0,0,0,0));
+            background-repeat: repeat;
+            background-size: 460px 320px;
+            opacity: 0.45;
+        }
+
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #070614; }
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #00f2fe, #b54cff);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased relative selection:bg-neon-cyan/30 selection:text-white">
+    <!-- 星空背景層 -->
+    <div class="starfield"></div>
+    <div class="fixed top-20 -left-32 w-96 h-96 bg-neon-purple/20 rounded-full blur-[120px] pointer-events-none animate-pulse-glow"></div>
+    <div class="fixed bottom-10 -right-32 w-96 h-96 bg-neon-cyan/15 rounded-full blur-[130px] pointer-events-none animate-pulse-glow"></div>
+
+    <!-- 1. 導覽列 (Navbar) -->
+    <header class="fixed top-0 left-0 right-0 z-50 border-b border-white/10 bg-space-900/75 backdrop-blur-xl">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 md:h-20">
+                <!-- 品牌 Logo 與名稱 -->
+                <a href="#hero" class="flex items-center gap-3 group">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-neon-cyan via-neon-purple to-neon-gold p-[2px] shadow-lg shadow-neon-purple/30">
+                        <div class="w-full h-full bg-space-900 rounded-[10px] flex items-center justify-center">
+                            <i class="fa-solid fa-music text-neon-cyan text-lg group-hover:scale-110 transition-transform"></i>
+                        </div>
+                    </div>
+                    <div class="leading-tight">
+                        <span class="block text-base sm:text-lg font-black tracking-wide text-white">虛擬鋼琴家</span>
+                        <span class="block text-[10px] sm:text-xs font-semibold tracking-widest text-neon-cyan uppercase">Virtual Pianist</span>
+                    </div>
+                </a>
+
+                <!-- 桌面版導覽連結 -->
+                <nav class="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-300">
+                    <a href="#video" class="hover:text-neon-cyan transition-colors">宣傳影片</a>
+                    <a href="#piano" class="hover:text-neon-cyan transition-colors">互動試玩</a>
+                    <a href="#pain-points" class="hover:text-neon-cyan transition-colors">市場痛點與機會</a>
+                    <a href="#market" class="hover:text-neon-cyan transition-colors">市場規模</a>
+                    <a href="#team" class="hover:text-neon-cyan transition-colors">團隊成員</a>
+                    <a href="#cta" class="px-5 py-2.5 rounded-full bg-gradient-to-r from-neon-cyan to-neon-purple text-space-950 font-bold hover:shadow-lg hover:shadow-neon-cyan/40 transition-all hover:scale-105">
+                        立即預約體驗
+                    </a>
+                </nav>
+
+                <!-- 手機版選單按鈕 -->
+                <button id="mobileMenuBtn" aria-label="開啟選單" class="lg:hidden p-2 rounded-lg text-slate-200 hover:bg-white/10">
+                    <i class="fa-solid fa-bars text-xl"></i>
+                </button>
+            </div>
+        </div>
+        <!-- 手機版下拉選單 -->
+        <div id="mobileMenu" class="hidden lg:hidden border-t border-white/10 bg-space-900/95 backdrop-blur-xl px-4 py-4 space-y-3 text-sm">
+            <a href="#video" class="block py-2 text-slate-200 hover:text-neon-cyan mobile-link">宣傳影片</a>
+            <a href="#piano" class="block py-2 text-slate-200 hover:text-neon-cyan mobile-link">互動試玩</a>
+            <a href="#pain-points" class="block py-2 text-slate-200 hover:text-neon-cyan mobile-link">市場痛點與機會</a>
+            <a href="#market" class="block py-2 text-slate-200 hover:text-neon-cyan mobile-link">市場規模</a>
+            <a href="#team" class="block py-2 text-slate-200 hover:text-neon-cyan mobile-link">團隊成員</a>
+            <a href="#cta" class="block text-center py-2.5 rounded-full bg-gradient-to-r from-neon-cyan to-neon-purple text-space-950 font-bold mobile-link">立即預約體驗</a>
+        </div>
+    </header>
+
+    <main class="relative z-10">
+        <!-- 2. Hero 首屏宣傳區 -->
+        <section id="hero" class="pt-28 pb-16 md:pt-36 md:pb-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                <!-- 左側主文案 -->
+                <div class="lg:col-span-7 text-center lg:text-left space-y-6">
+                    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass-card border border-neon-cyan/30 text-xs sm:text-sm font-semibold text-neon-cyan">
+                        <span class="w-2 h-2 rounded-full bg-neon-cyan animate-ping"></span>
+                        XR 沉浸式音樂教育 × AI 即時互動回饋
+                    </div>
+
+                    <h1 class="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-tight">
+                        <span class="text-gradient-neon">虛擬鋼琴家</span>
+                    </h1>
+
+                    <p class="text-xl sm:text-2xl md:text-3xl font-bold text-neon-gold tracking-wide drop-shadow-[0_0_12px_rgba(255,209,102,0.35)]">
+                        「讓每個人在虛擬舞台彈出夢想」
+                    </p>
+
+                    <p class="text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl mx-auto lg:mx-0">
+                        結合 VR 沉浸式場景、手部追蹤與 AI 即時回饋，無須購買昂貴實體鋼琴、不受空間限制，隨時隨地踏上你的專屬星空舞台，開啟零門檻音樂演奏之旅。
+                    </p>
+
+                    <div class="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start pt-2">
+                        <a href="#piano" class="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-full bg-gradient-to-r from-neon-cyan to-neon-purple text-space-950 font-black text-base shadow-lg shadow-neon-cyan/30 hover:scale-105 transition-transform">
+                            <i class="fa-solid fa-keyboard"></i>
+                            立即體驗互動鋼琴
+                        </a>
+                        <a href="#video" class="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-full glass-card border border-white/20 text-white font-bold text-base hover:border-neon-cyan/60 hover:bg-white/10 transition-all">
+                            <i class="fa-solid fa-play text-neon-gold"></i>
+                            觀看宣傳影片
+                        </a>
+                    </div>
+
+                    <!-- 核心數據快覽 -->
+                    <div class="grid grid-cols-3 gap-4 pt-6 max-w-xl mx-auto lg:mx-0">
+                        <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
+                            <div class="text-lg sm:text-2xl font-black text-neon-cyan">0 元</div>
+                            <div class="text-[11px] sm:text-xs text-slate-400 mt-1">免購實體鋼琴</div>
+                        </div>
+                        <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
+                            <div class="text-lg sm:text-2xl font-black text-neon-purple">AI 即時</div>
+                            <div class="text-[11px] sm:text-xs text-slate-400 mt-1">錯音指法糾正</div>
+                        </div>
+                        <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
+                            <div class="text-lg sm:text-2xl font-black text-neon-gold">多人合奏</div>
+                            <div class="text-[11px] sm:text-xs text-slate-400 mt-1">沉浸社交舞台</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側：可愛「花生女孩 VR 吉祥物」SVG 動態舞台視覺 -->
+                <div class="lg:col-span-5 flex justify-center">
+                    <div class="relative w-full max-w-md aspect-square flex items-center justify-center">
+                        <!-- 外圈霓虹光環 -->
+                        <div class="absolute inset-4 rounded-full bg-gradient-to-tr from-neon-cyan/30 via-neon-purple/30 to-neon-gold/25 blur-2xl animate-pulse-glow"></div>
+                        <div class="absolute inset-2 rounded-full border border-neon-cyan/30 animate-[spin_20s_linear_infinite]"></div>
+                        <div class="absolute inset-8 rounded-full border border-dashed border-neon-purple/40 animate-[spin_28s_linear_infinite_reverse]"></div>
+
+                        <!-- 漂浮音符裝飾 -->
+                        <span class="absolute top-6 left-8 text-2xl text-neon-cyan animate-float"><i class="fa-solid fa-music"></i></span>
+                        <span class="absolute top-12 right-10 text-xl text-neon-gold animate-float-delayed">♪</span>
+                        <span class="absolute bottom-24 left-4 text-xl text-neon-purple animate-float-delayed">♫</span>
+                        <span class="absolute bottom-16 right-6 text-2xl text-neon-cyan animate-float">♬</span>
+
+                        <!-- 花生女孩 VR 吉祥物主卡片 -->
+                        <div class="relative glass-card rounded-3xl p-6 w-80 sm:w-96 border border-white/15 animate-float text-center">
+                            <svg viewBox="0 0 260 220" class="w-full h-auto drop-shadow-[0_12px_25px_rgba(0,242,254,0.25)]" xmlns="http://www.w3.org/2000/svg">
+                                <!-- 舞台光暈 -->
+                                <ellipse cx="130" cy="192" rx="95" ry="18" fill="url(#stageGlow)" opacity="0.65"/>
+                                <defs>
+                                    <linearGradient id="stageGlow" x1="0" y1="0" x2="1" y2="0">
+                                        <stop offset="0%" stop-color="#00f2fe"/>
+                                        <stop offset="50%" stop-color="#b54cff"/>
+                                        <stop offset="100%" stop-color="#ffd166"/>
+                                    </linearGradient>
+                                    <linearGradient id="visorGrad" x1="0" y1="0" x2="1" y2="1">
+                                        <stop offset="0%" stop-color="#00f2fe"/>
+                                        <stop offset="55%" stop-color="#1e1b4b"/>
+                                        <stop offset="100%" stop-color="#b54cff"/>
+                                    </linearGradient>
+                                    <linearGradient id="peanutGrad" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stop-color="#f3c68f"/>
+                                        <stop offset="100%" stop-color="#d49557"/>
+                                    </linearGradient>
+                                </defs>
+
+                                <!-- 小女孩雙馬尾 -->
+                                <circle cx="72" cy="108" r="18" fill="#8d5524"/>
+                                <circle cx="188" cy="108" r="18" fill="#8d5524"/>
+                                <circle cx="80" cy="102" r="5" fill="#ffd166"/>
+                                <circle cx="180" cy="102" r="5" fill="#ffd166"/>
+
+                                <!-- 花生造型帽子 -->
+                                <path d="M82 88 C80 42, 118 38, 130 50 C142 38, 180 42, 178 88 Z" fill="url(#peanutGrad)" stroke="#b3743b" stroke-width="3"/>
+                                <!-- 帽子網格紋理 -->
+                                <path d="M98 54 L98 84 M114 48 L114 84 M130 52 L130 84 M146 48 L146 84 M162 54 L162 84" stroke="#b3743b" stroke-width="1.5" opacity="0.5"/>
+                                <path d="M86 68 L174 68" stroke="#b3743b" stroke-width="1.5" opacity="0.5"/>
+                                <!-- 頭頂嫩芽 -->
+                                <path d="M130 48 Q126 32 114 30 Q122 42 130 46 Z" fill="#4ade80"/>
+                                <path d="M130 48 Q134 30 148 28 Q140 42 130 46 Z" fill="#22c55e"/>
+
+                                <!-- 臉蛋 -->
+                                <ellipse cx="130" cy="106" rx="44" ry="38" fill="#fde0c8"/>
+                                <!-- 腮紅與開心笑容 -->
+                                <ellipse cx="102" cy="118" rx="7" ry="4" fill="#fb7185" opacity="0.55"/>
+                                <ellipse cx="158" cy="118" rx="7" ry="4" fill="#fb7185" opacity="0.55"/>
+                                <path d="M118 122 Q130 135 142 122" fill="#e11d48" stroke="#9f1239" stroke-width="2"/>
+
+                                <!-- 科技感 VR 頭顯 -->
+                                <rect x="82" y="84" width="96" height="34" rx="14" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+                                <rect x="90" y="90" width="80" height="22" rx="10" fill="url(#visorGrad)"/>
+                                <!-- VR 鏡面反光 -->
+                                <path d="M100 96 L122 96" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+                                <circle cx="156" cy="101" r="4" fill="#00f2fe"/>
+
+                                <!-- 身體與吊帶裝 -->
+                                <path d="M98 142 C98 135, 162 135, 162 142 L168 176 L92 176 Z" fill="#ffd166"/>
+                                <rect x="108" y="142" width="44" height="30" rx="6" fill="#f59e0b" opacity="0.4"/>
+
+                                <!-- 漂浮發光虛擬琴鍵 -->
+                                <g transform="translate(52, 162)">
+                                    <rect x="0" y="0" width="156" height="26" rx="6" fill="#0f172a" stroke="#00f2fe" stroke-width="2"/>
+                                    <rect x="8" y="4" width="16" height="18" rx="2" fill="#f8fafc"/>
+                                    <rect x="28" y="4" width="16" height="18" rx="2" fill="#00f2fe"/>
+                                    <rect x="48" y="4" width="16" height="18" rx="2" fill="#f8fafc"/>
+                                    <rect x="68" y="4" width="16" height="18" rx="2" fill="#f8fafc"/>
+                                    <rect x="88" y="4" width="16" height="18" rx="2" fill="#b54cff"/>
+                                    <rect x="108" y="4" width="16" height="18" rx="2" fill="#f8fafc"/>
+                                    <rect x="128" y="4" width="16" height="18" rx="2" fill="#ffd166"/>
+                                </g>
+                            </svg>
+                            <div class="mt-2 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-space-900/80 border border-neon-gold/40 text-xs font-bold text-neon-gold">
+                                <i class="fa-solid fa-sparkles"></i>
+                                品牌吉祥物｜花生女孩 VR
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 宣傳影片區塊 (Promo Video Showcase) -->
+        <section id="video" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+            <div class="text-center mb-10 space-y-3">
+                <span class="text-xs font-bold tracking-[0.2em] text-neon-cyan uppercase">Official Concept Film</span>
+                <h2 class="text-3xl sm:text-4xl font-black text-white">官方概念宣傳影片</h2>
+                <p class="text-slate-300 max-w-2xl mx-auto text-sm sm:text-base">
+                    點擊播放即可觀看內建動態星空舞台概念片；亦支援團隊一鍵切換或上傳自訂 MP4 / YouTube 宣傳影片。
+                </p>
+            </div>
+
+            <div class="glass-card rounded-3xl p-3 sm:p-5 border border-neon-cyan/30 shadow-[0_0_50px_rgba(0,242,254,0.12)]">
+                <!-- 模式切換工具列 -->
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-3 px-2">
+                    <div class="flex items-center gap-2">
+                        <button id="modeCanvasBtn" class="px-4 py-1.5 rounded-full text-xs font-bold bg-neon-cyan text-space-950 transition-all">
+                            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>內建動態概念片
+                        </button>
+                        <button id="modeCustomBtn" class="px-4 py-1.5 rounded-full text-xs font-bold bg-white/10 text-slate-200 hover:bg-white/20 transition-all">
+                            <i class="fa-solid fa-film mr-1"></i>嵌入自訂影片連結 / 上傳
+                        </button>
+                    </div>
+                    <span class="text-xs text-slate-400 hidden sm:inline">
+                        <i class="fa-solid fa-expand mr-1 text-neon-purple"></i>支援 16:9 寬螢幕與全螢幕播放
+                    </span>
+                </div>
+
+                <!-- 自訂影片設定列 (預設隱藏) -->
+                <div id="customVideoPanel" class="hidden mb-4 p-4 rounded-2xl bg-space-900/90 border border-white/10 space-y-3">
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input id="customVideoUrl" type="url" placeholder="貼上 YouTube 網址或 MP4 影片連結..." class="flex-1 px-4 py-2.5 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-neon-cyan">
+                        <button id="loadVideoUrlBtn" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-neon-cyan to-neon-purple text-space-950 font-bold text-sm hover:opacity-90">
+                            載入影片
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs text-slate-400">
+                        <span>或選擇本機 MP4 預覽：</span>
+                        <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-white/10 text-slate-200 hover:bg-white/20">
+                            <i class="fa-solid fa-upload mr-1"></i>上傳影片
+                            <input id="localVideoInput" type="file" accept="video/*" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 自訂背景音樂設定列 (內建概念片模式專用) -->
+                <div id="bgmSettingsBar" class="mb-3 px-4 py-2.5 rounded-2xl bg-space-900/75 border border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div class="flex items-center gap-2 text-slate-300">
+                        <i class="fa-solid fa-music text-neon-cyan"></i>
+                        <span>目前配樂：</span>
+                        <span id="bgmTrackName" class="font-bold text-neon-gold">內建夢幻鋼琴配樂 (Web Audio 合成)</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="cursor-pointer px-3 py-1.5 rounded-full bg-white/10 text-slate-200 hover:bg-white/20 transition-colors">
+                            <i class="fa-solid fa-file-audio mr-1 text-neon-purple"></i>上傳自訂背景音樂 (MP3/WAV)
+                            <input id="customBgmInput" type="file" accept="audio/*" class="hidden">
+                        </label>
+                        <button id="resetBgmBtn" class="hidden px-3 py-1.5 rounded-full bg-neon-cyan/20 border border-neon-cyan/40 text-neon-cyan font-bold hover:bg-neon-cyan/30 transition-colors">
+                            <i class="fa-solid fa-rotate-left mr-1"></i>切回內建鋼琴配樂
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 16:9 播放器主視窗 -->
+                <div id="playerContainer" class="relative w-full aspect-video rounded-2xl overflow-hidden bg-space-950 border border-white/10 group">
+                    <!-- 內建 Canvas 概念動畫 -->
+                    <canvas id="promoCanvas" class="w-full h-full block"></canvas>
+
+                    <!-- 自訂背景音訊 (隱形播放器) -->
+                    <audio id="customBgmAudio" preload="auto"></audio>
+
+                    <!-- 自訂 HTML5 Video 與 YouTube iframe -->
+                    <video id="customHtmlVideo" class="hidden w-full h-full object-cover" controls playsinline></video>
+                    <iframe id="customYoutubeFrame" class="hidden w-full h-full" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+
+                    <!-- 中央大播放按鈕覆蓋層 -->
+                    <button id="bigPlayBtn" class="absolute inset-0 flex flex-col items-center justify-center bg-space-950/35 hover:bg-space-950/20 transition-all cursor-pointer">
+                        <div class="w-20 h-20 rounded-full bg-gradient-to-br from-neon-cyan to-neon-purple flex items-center justify-center shadow-[0_0_35px_rgba(0,242,254,0.6)] hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-play text-space-950 text-2xl ml-1"></i>
+                        </div>
+                        <span class="mt-4 px-4 py-1.5 rounded-full bg-space-900/80 border border-white/15 text-xs sm:text-sm font-bold text-white tracking-wider">
+                            點擊播放《虛擬鋼琴家》概念宣傳片 (00:32)
+                        </span>
+                    </button>
+
+                    <!-- 底部控制列 (Canvas 模式) -->
+                    <div id="canvasControls" class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-space-950/95 via-space-950/60 to-transparent px-4 py-3 flex items-center gap-3">
+                        <button id="togglePlayBtn" aria-label="播放或暫停" class="w-9 h-9 rounded-full bg-white/10 hover:bg-neon-cyan hover:text-space-950 flex items-center justify-center text-white transition-colors shrink-0">
+                            <i id="playIcon" class="fa-solid fa-play text-xs"></i>
+                        </button>
+                        <div class="flex-1 flex items-center gap-2 min-w-0">
+                            <span id="currentTimeLabel" class="text-[11px] font-mono text-slate-300 w-9 shrink-0">00:00</span>
+                            <input id="progressSlider" type="range" min="0" max="100" value="0" class="flex-1 h-1.5 rounded-lg appearance-none bg-white/20 accent-neon-cyan cursor-pointer min-w-[60px]">
+                            <span class="text-[11px] font-mono text-slate-400 w-9 shrink-0">00:32</span>
+                        </div>
+                        <!-- 靜音與音量滑桿 -->
+                        <div class="hidden sm:flex items-center gap-2 bg-white/5 px-2.5 py-1.5 rounded-full border border-white/10">
+                            <button id="bgmMuteBtn" aria-label="靜音或開啟音樂" class="text-neon-cyan hover:text-white transition-colors w-5 text-center">
+                                <i id="bgmMuteIcon" class="fa-solid fa-volume-high text-xs"></i>
+                            </button>
+                            <input id="bgmVolumeSlider" type="range" min="0" max="100" value="75" aria-label="背景音樂音量" class="w-16 h-1 rounded-lg appearance-none bg-white/20 accent-neon-cyan cursor-pointer">
+                        </div>
+                        <button id="fullscreenBtn" aria-label="全螢幕" class="w-9 h-9 rounded-full bg-white/10 hover:bg-neon-purple flex items-center justify-center text-white transition-colors shrink-0">
+                            <i class="fa-solid fa-expand text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. 互動虛擬鋼琴體驗區 (Interactive Mini Piano) -->
+        <section id="piano" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+            <div class="text-center mb-10 space-y-3">
+                <span class="text-xs font-bold tracking-[0.2em] text-neon-purple uppercase">Interactive Demo</span>
+                <h2 class="text-3xl sm:text-4xl font-black text-white">互動虛擬鋼琴體驗區</h2>
+                <p class="text-slate-300 max-w-2xl mx-auto text-sm sm:text-base">
+                    直接使用滑鼠點擊、觸控，或按下電腦鍵盤 <span class="px-2 py-0.5 rounded bg-white/10 text-neon-cyan font-mono text-xs">A S D F G H J K</span> 即可彈奏霓虹鋼琴鍵！
+                </p>
+            </div>
+
+            <div class="glass-card rounded-3xl p-5 sm:p-8 border border-neon-purple/35 relative overflow-hidden">
+                <!-- 飄出霓虹音符的舞台區 -->
+                <div id="noteStage" class="relative h-28 sm:h-32 mb-4 rounded-2xl bg-space-950/70 border border-white/10 flex flex-col items-center justify-center overflow-hidden">
+                    <div id="lastPlayedNote" class="text-3xl sm:text-4xl font-black text-gradient-neon tracking-widest">
+                        ♪ 點擊琴鍵開始演奏
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">Web Audio API 即時合成鋼琴音色｜支援手機觸控與電腦鍵盤</p>
+                </div>
+
+                <!-- 快捷旋律按鈕 -->
+                <div class="flex flex-wrap items-center justify-center gap-2 mb-6">
+                    <button id="playDemoSongBtn" class="px-4 py-2 rounded-full bg-gradient-to-r from-neon-gold to-amber-500 text-space-950 text-xs font-black hover:scale-105 transition-transform">
+                        <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>自動示範：小星星片段
+                    </button>
+                    <button id="soundToggleBtn" class="px-4 py-2 rounded-full bg-white/10 text-slate-200 text-xs font-bold hover:bg-white/20">
+                        <i id="soundIcon" class="fa-solid fa-volume-high mr-1 text-neon-cyan"></i>音效開啟
+                    </button>
+                </div>
+
+                <!-- 鋼琴鍵盤主體 -->
+                <div class="overflow-x-auto pb-2">
+                    <div id="pianoKeyboard" class="relative flex justify-center min-w-[540px] h-44 sm:h-52 mx-auto select-none">
+                        <!-- 由 JS 動態生成琴鍵 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. 三大核心市場痛點 vs 虛擬鋼琴家解方 -->
+        <section id="pain-points" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <div class="text-center mb-12 space-y-3">
+                <span class="text-xs font-bold tracking-[0.2em] text-neon-gold uppercase">Pain Points & Opportunities</span>
+                <h2 class="text-3xl sm:text-4xl font-black text-white">核心市場痛點 vs 虛擬鋼琴家解方</h2>
+                <p class="text-slate-300 max-w-2xl mx-auto text-sm sm:text-base">
+                    以 XR 沉浸式技術整合音樂學習、虛擬演奏與社交互動，全面突破傳統學習與音遊的限制。
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+                <!-- 痛點一 -->
+                <div class="glass-card glass-card-hover rounded-3xl p-6 sm:p-7 flex flex-col justify-between">
+                    <div>
+                        <div class="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-rose-400 text-xl mb-5">
+                            <i class="fa-solid fa-piggy-bank"></i>
+                        </div>
+                        <span class="text-xs font-bold text-rose-400 tracking-wider uppercase">痛點一</span>
+                        <h3 class="text-xl font-bold text-white mt-1 mb-3">學習門檻高，初期投入成本大</h3>
+                        <p class="text-sm text-slate-300 leading-relaxed">
+                            傳統學琴需負擔昂貴課程費用、實體鋼琴購置與保養成本，且受居住空間與音量限制，使初學者望而卻步。
+                        </p>
+                    </div>
+                    <div class="mt-6 pt-5 border-t border-white/10">
+                        <div class="flex items-center gap-2 text-xs font-bold text-neon-cyan mb-2">
+                            <i class="fa-solid fa-circle-check"></i>虛擬鋼琴家解方
+                        </div>
+                        <p class="text-sm font-medium text-white">
+                            免購實體鋼琴，透過虛擬琴鍵與模擬演奏，大幅降低設備與空間成本。
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 痛點二 -->
+                <div class="glass-card glass-card-hover rounded-3xl p-6 sm:p-7 flex flex-col justify-between">
+                    <div>
+                        <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400 text-xl mb-5">
+                            <i class="fa-solid fa-comment-slash"></i>
+                        </div>
+                        <span class="text-xs font-bold text-amber-400 tracking-wider uppercase">痛點二</span>
+                        <h3 class="text-xl font-bold text-white mt-1 mb-3">缺乏即時指導，自學容易遇瓶頸</h3>
+                        <p class="text-sm text-slate-300 leading-relaxed">
+                            網路影片與一般 App 難以針對個人錯誤即時回饋，初學者看不懂五線譜與指法，遇到瓶頸容易中斷。
+                        </p>
+                    </div>
+                    <div class="mt-6 pt-5 border-t border-white/10">
+                        <div class="flex items-center gap-2 text-xs font-bold text-neon-purple mb-2">
+                            <i class="fa-solid fa-circle-check"></i>虛擬鋼琴家解方
+                        </div>
+                        <p class="text-sm font-medium text-white">
+                            手部追蹤 × AI 即時回饋，精準糾正錯音與指法，建立高效自主練習能力。
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 痛點三 -->
+                <div class="glass-card glass-card-hover rounded-3xl p-6 sm:p-7 flex flex-col justify-between">
+                    <div>
+                        <div class="w-12 h-12 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 text-xl mb-5">
+                            <i class="fa-solid fa-gamepad"></i>
+                        </div>
+                        <span class="text-xs font-bold text-sky-400 tracking-wider uppercase">痛點三</span>
+                        <h3 class="text-xl font-bold text-white mt-1 mb-3">娛樂與學習脫節，缺乏持續動力</h3>
+                        <p class="text-sm text-slate-300 leading-relaxed">
+                            傳統節奏音遊難以培養真實演奏技巧，而單獨練琴又枯燥乏味、缺乏社交互動與成就感。
+                        </p>
+                    </div>
+                    <div class="mt-6 pt-5 border-t border-white/10">
+                        <div class="flex items-center gap-2 text-xs font-bold text-neon-gold mb-2">
+                            <i class="fa-solid fa-circle-check"></i>虛擬鋼琴家解方
+                        </div>
+                        <p class="text-sm font-medium text-white">
+                            提供自訂虛擬場景、多人線上合奏與遊戲化關卡，讓練琴成為享受。
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. 市場規模與三年營收目標 -->
+        <section id="market" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <div class="text-center mb-12 space-y-3">
+                <span class="text-xs font-bold tracking-[0.2em] text-neon-cyan uppercase">Market Size & Revenue</span>
+                <h2 class="text-3xl sm:text-4xl font-black text-white">市場規模與三年營收目標</h2>
+                <p class="text-slate-300 max-w-2xl mx-auto text-sm sm:text-base">
+                    以台灣 15～50 歲潛在族群為基礎，建立清晰可驗證的 TAM / SAM / SOM 商業模型。
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- 左側：TAM / SAM / SOM 視覺化漏斗 -->
+                <div class="glass-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
+                    <h3 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
+                        <i class="fa-solid fa-filter text-neon-cyan"></i>
+                        TAM / SAM / SOM 市場規模模型
+                    </h3>
+
+                    <div class="space-y-4">
+                        <!-- TAM -->
+                        <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-neon-gold/20 to-amber-500/5 border border-neon-gold/40">
+                            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                <span class="font-black text-neon-gold text-lg">TAM｜總體潛在市場</span>
+                                <span class="text-2xl sm:text-3xl font-black text-white">NT$ 127.2 億<span class="text-xs text-slate-400 font-normal"> / 年</span></span>
+                            </div>
+                            <p class="text-xs sm:text-sm text-slate-300 mt-2">
+                                台灣 15～50 歲人口約 1,060 萬人 × 每人年均消費 NT$1,200
+                            </p>
+                        </div>
+
+                        <!-- SAM -->
+                        <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-neon-cyan/20 to-sky-500/5 border border-neon-cyan/40 sm:mx-5">
+                            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                <span class="font-black text-neon-cyan text-lg">SAM｜可服務市場</span>
+                                <span class="text-2xl sm:text-3xl font-black text-white">NT$ 12.72 億<span class="text-xs text-slate-400 font-normal"> / 年</span></span>
+                            </div>
+                            <p class="text-xs sm:text-sm text-slate-300 mt-2">
+                                總體市場 10% 目標客群：106 萬人 × 每人年均消費 NT$1,200
+                            </p>
+                        </div>
+
+                        <!-- SOM -->
+                        <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-neon-purple/25 to-fuchsia-500/5 border border-neon-purple/50 sm:mx-10">
+                            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                <span class="font-black text-neon-purple text-lg">SOM｜初期可取得市場</span>
+                                <span class="text-2xl sm:text-3xl font-black text-white">NT$ 180 萬<span class="text-xs text-slate-400 font-normal"> / 年</span></span>
+                            </div>
+                            <p class="text-xs sm:text-sm text-slate-300 mt-2">
+                                第一年種子目標：1,500 名付費會員 × 每人年均消費 NT$1,200
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側：三年營收目標動態長條圖 -->
+                <div class="glass-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
+                    <h3 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-column text-neon-purple"></i>
+                        三年營收目標與會員成長
+                    </h3>
+
+                    <div class="grid grid-cols-3 gap-4 sm:gap-6 items-end h-64 pt-8 pb-2 px-2">
+                        <!-- 第一年 -->
+                        <div class="flex flex-col items-center h-full justify-end">
+                            <div class="text-sm sm:text-lg font-black text-neon-cyan mb-2">180萬</div>
+                            <div class="w-full max-w-[84px] h-[30%] rounded-t-2xl bg-gradient-to-t from-sky-600 to-neon-cyan shadow-[0_0_20px_rgba(0,242,254,0.35)] transition-all duration-700"></div>
+                            <div class="mt-3 text-center">
+                                <div class="text-xs sm:text-sm font-bold text-white">第一年</div>
+                                <div class="text-[11px] text-slate-400">1,500 名會員</div>
+                            </div>
+                        </div>
+
+                        <!-- 第二年 -->
+                        <div class="flex flex-col items-center h-full justify-end">
+                            <div class="text-sm sm:text-lg font-black text-neon-purple mb-2">360萬</div>
+                            <div class="w-full max-w-[84px] h-[60%] rounded-t-2xl bg-gradient-to-t from-indigo-600 to-neon-purple shadow-[0_0_20px_rgba(181,76,255,0.4)] transition-all duration-700"></div>
+                            <div class="mt-3 text-center">
+                                <div class="text-xs sm:text-sm font-bold text-white">第二年</div>
+                                <div class="text-[11px] text-slate-400">3,000 名會員</div>
+                            </div>
+                        </div>
+
+                        <!-- 第三年 -->
+                        <div class="flex flex-col items-center h-full justify-end">
+                            <div class="text-sm sm:text-lg font-black text-neon-gold mb-2">600萬</div>
+                            <div class="w-full max-w-[84px] h-[100%] rounded-t-2xl bg-gradient-to-t from-amber-500 to-neon-gold shadow-[0_0_25px_rgba(255,209,102,0.45)] transition-all duration-700"></div>
+                            <div class="mt-3 text-center">
+                                <div class="text-xs sm:text-sm font-bold text-white">第三年</div>
+                                <div class="text-[11px] text-slate-400">5,000 名會員</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p class="mt-4 pt-4 border-t border-white/10 text-[11px] sm:text-xs text-slate-400 text-center">
+                        資料來源：內政部戶政司、文化部、2025 臺灣數位內容產業報告（以上數據為初步估算假設，尚未計入特殊場景訂製等額外收入）。
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 7. 團隊成員與搶先預約表單 / 頁尾 -->
+        <section id="team" class="py-12 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto text-center">
+            <span class="text-xs font-bold tracking-[0.2em] text-neon-purple uppercase">Project Team</span>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mt-2 mb-6">製作團隊成員</h2>
+            <div class="glass-card inline-flex flex-wrap items-center justify-center gap-4 sm:gap-8 px-8 py-5 rounded-full border border-white/15">
+                <span class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-user-astronaut text-neon-cyan"></i>邱紳滕
+                </span>
+                <span class="text-white/20 hidden sm:inline">｜</span>
+                <span class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-user-astronaut text-neon-purple"></i>林芷嫻
+                </span>
+                <span class="text-white/20 hidden sm:inline">｜</span>
+                <span class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-user-astronaut text-neon-gold"></i>歐育霆
+                </span>
+            </div>
+        </section>
+
+        <section id="cta" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+            <div class="glass-card rounded-3xl p-8 sm:p-12 text-center border border-neon-cyan/35 relative overflow-hidden">
+                <div class="absolute -top-24 -right-24 w-64 h-64 bg-neon-purple/25 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="absolute -bottom-24 -left-24 w-64 h-64 bg-neon-cyan/20 rounded-full blur-3xl pointer-events-none"></div>
+
+                <h2 class="text-2xl sm:text-4xl font-black text-white relative z-10">
+                    準備好踏上你的虛擬音樂舞台了嗎？
+                </h2>
+                <p class="text-sm sm:text-base text-slate-300 mt-3 mb-8 relative z-10">
+                    立即留下 Email 搶先預約封測體驗，獲得第一手 VR 更新與專屬限量場景！
+                </p>
+
+                <form id="reserveForm" class="relative z-10 max-w-md mx-auto flex flex-col sm:flex-row gap-3">
+                    <input id="reserveEmail" type="email" required placeholder="請輸入你的 Email 信箱" class="flex-1 px-5 py-3.5 rounded-full bg-space-950/80 border border-white/20 text-white placeholder-slate-400 text-sm focus:outline-none focus:border-neon-cyan">
+                    <button type="submit" class="px-7 py-3.5 rounded-full bg-gradient-to-r from-neon-cyan to-neon-purple text-space-950 font-black text-sm hover:scale-105 transition-transform shadow-lg shadow-neon-cyan/30 whitespace-nowrap">
+                        搶先預約體驗
+                    </button>
+                </form>
+
+                <!-- 預約成功訊息盒 -->
+                <div id="reserveSuccess" class="hidden mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-sm font-bold relative z-10">
+                    <i class="fa-solid fa-circle-check"></i>
+                    預約成功！感謝加入《虛擬鋼琴家》搶先體驗名單。
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="relative z-10 border-t border-white/10 bg-space-950/80 py-8 px-4 text-center">
+        <div class="text-lg font-black text-gradient-neon">虛擬鋼琴家 Virtual Pianist</div>
+        <p class="text-xs sm:text-sm text-neon-gold mt-1 font-medium">「讓每個人在虛擬舞台彈出夢想」</p>
+        <p class="text-xs text-slate-500 mt-4">© 2026 虛擬鋼琴家團隊（邱紳滕 ｜ 林芷嫻 ｜ 歐育霆）</p>
+    </footer>
+
+    <script>
+        /* ============================
+           1. 手機版選單控制
+        ============================ */
+        const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+        const mobileMenu = document.getElementById('mobileMenu');
+        mobileMenuBtn.addEventListener('click', () => {
+            mobileMenu.classList.toggle('hidden');
+        });
+        document.querySelectorAll('.mobile-link').forEach(link => {
+            link.addEventListener('click', () => mobileMenu.classList.add('hidden'));
+        });
+
+        /* ============================
+           2. 宣傳影片播放器 (Canvas 概念片 + 自訂影片切換)
+        ============================ */
+        const promoCanvas = document.getElementById('promoCanvas');
+        const ctx = promoCanvas.getContext('2d');
+        const bigPlayBtn = document.getElementById('bigPlayBtn');
+        const togglePlayBtn = document.getElementById('togglePlayBtn');
+        const playIcon = document.getElementById('playIcon');
+        const progressSlider = document.getElementById('progressSlider');
+        const currentTimeLabel = document.getElementById('currentTimeLabel');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const playerContainer = document.getElementById('playerContainer');
+        const canvasControls = document.getElementById('canvasControls');
+
+        const modeCanvasBtn = document.getElementById('modeCanvasBtn');
+        const modeCustomBtn = document.getElementById('modeCustomBtn');
+        const customVideoPanel = document.getElementById('customVideoPanel');
+        const customHtmlVideo = document.getElementById('customHtmlVideo');
+        const customYoutubeFrame = document.getElementById('customYoutubeFrame');
+        const loadVideoUrlBtn = document.getElementById('loadVideoUrlBtn');
+        const customVideoUrl = document.getElementById('customVideoUrl');
+        const localVideoInput = document.getElementById('localVideoInput');
+
+        // 配樂相關 DOM
+        const bgmSettingsBar = document.getElementById('bgmSettingsBar');
+        const bgmTrackName = document.getElementById('bgmTrackName');
+        const customBgmInput = document.getElementById('customBgmInput');
+        const resetBgmBtn = document.getElementById('resetBgmBtn');
+        const customBgmAudio = document.getElementById('customBgmAudio');
+        const bgmMuteBtn = document.getElementById('bgmMuteBtn');
+        const bgmMuteIcon = document.getElementById('bgmMuteIcon');
+        const bgmVolumeSlider = document.getElementById('bgmVolumeSlider');
+
+        const TOTAL_DURATION = 32; // 概念片總長 32 秒
+        let isPlaying = false;
+        let elapsed = 0;
+        let lastFrameTime = performance.now();
+
+        /* ----------------------------------------
+           Web Audio API 夢幻鋼琴＋Synth Pad 配樂引擎
+        ---------------------------------------- */
+        let bgmCtx = null;
+        let bgmMasterGain = null;
+        let bgmDelay = null;
+        let bgmAnalyser = null;
+        let bgmFreqData = new Uint8Array(32);
+        let bgmMuted = false;
+        let bgmVolume = 0.75;
+        let useCustomBgm = false;
+        let lastBeatIndex = -1;
+
+        // 32 秒對應 64 個半秒拍點 (120 BPM 柔和四拍子分解和弦)
+        // 和弦進行：C -> G -> Am -> F -> Dm -> Am -> F -> G (每 4 秒一個小節變化，與字幕分鏡同步)
+        const chordProg = [
+            { bass: 130.81, arp: [261.63, 329.63, 392.00, 523.25], melody: 659.25 }, // 0-4s C
+            { bass: 196.00, arp: [246.94, 293.66, 392.00, 493.88], melody: 587.33 }, // 4-8s G
+            { bass: 110.00, arp: [220.00, 261.63, 329.63, 440.00], melody: 523.25 }, // 8-12s Am
+            { bass: 174.61, arp: [220.00, 261.63, 349.23, 440.00], melody: 523.25 }, // 12-16s F
+            { bass: 146.83, arp: [220.00, 293.66, 349.23, 440.00], melody: 659.25 }, // 16-20s Dm
+            { bass: 110.00, arp: [261.63, 329.63, 440.00, 523.25], melody: 659.25 }, // 20-24s Am
+            { bass: 174.61, arp: [261.63, 349.23, 440.00, 523.25], melody: 698.46 }, // 24-28s F
+            { bass: 196.00, arp: [293.66, 392.00, 493.88, 587.33], melody: 783.99 }  // 28-32s G->Resolve
+        ];
+
+        function initBgmEngine() {
+            if (!bgmCtx) {
+                bgmCtx = new (window.AudioContext || window.webkitAudioContext)();
+                bgmMasterGain = bgmCtx.createGain();
+                bgmMasterGain.gain.value = bgmMuted ? 0 : bgmVolume * 0.45;
+
+                // 空間感 Delay 殘響
+                bgmDelay = bgmCtx.createDelay();
+                bgmDelay.delayTime.value = 0.28;
+                const feedback = bgmCtx.createGain();
+                feedback.gain.value = 0.32;
+                const delayFilter = bgmCtx.createBiquadFilter();
+                delayFilter.type = 'lowpass';
+                delayFilter.frequency.value = 2200;
+
+                bgmAnalyser = bgmCtx.createAnalyser();
+                bgmAnalyser.fftSize = 64;
+                bgmFreqData = new Uint8Array(bgmAnalyser.frequencyBinCount);
+
+                bgmMasterGain.connect(bgmDelay);
+                bgmDelay.connect(delayFilter);
+                delayFilter.connect(feedback);
+                feedback.connect(bgmDelay);
+                delayFilter.connect(bgmAnalyser);
+
+                bgmMasterGain.connect(bgmAnalyser);
+                bgmAnalyser.connect(bgmCtx.destination);
+            }
+            if (bgmCtx.state === 'suspended') bgmCtx.resume();
+        }
+
+        function playSynthPianoNote(freq, dur = 1.1, gainPeak = 0.22, wave = 'triangle') {
+            if (!bgmCtx || bgmMuted) return;
+            const now = bgmCtx.currentTime;
+            const osc = bgmCtx.createOscillator();
+            const g = bgmCtx.createGain();
+            osc.type = wave;
+            osc.frequency.setValueAtTime(freq, now);
+
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.exponentialRampToValueAtTime(gainPeak, now + 0.03);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+            osc.connect(g);
+            g.connect(bgmMasterGain);
+            osc.start(now);
+            osc.stop(now + dur + 0.05);
+        }
+
+        function triggerBgmBeat(beatIdx) {
+            const chordIdx = Math.min(Math.floor(beatIdx / 8), chordProg.length - 1);
+            const chord = chordProg[chordIdx];
+            const subBeat = beatIdx % 8;
+
+            // 每小節開頭觸發溫暖的 Synth Pad 低音鋪底
+            if (subBeat === 0) {
+                playSynthPianoNote(chord.bass, 3.8, 0.20, 'sine');
+                playSynthPianoNote(chord.arp[1], 3.4, 0.08, 'sine');
+            }
+            // 分解和弦鋼琴音符
+            const arpFreq = chord.arp[subBeat % chord.arp.length];
+            playSynthPianoNote(arpFreq, 1.35, 0.16, 'triangle');
+
+            // 高音點綴旋律 (第 2、6 拍)
+            if (subBeat === 2 || subBeat === 6) {
+                const melodyFreq = subBeat === 2 ? chord.melody : chord.arp[3] * 1.5;
+                playSynthPianoNote(melodyFreq, 1.6, 0.12, 'triangle');
+            }
+        }
+
+        function updateBgmVolume() {
+            const effectiveVol = bgmMuted ? 0 : bgmVolume;
+            if (bgmMasterGain && bgmCtx) {
+                bgmMasterGain.gain.setTargetAtTime(effectiveVol * 0.45, bgmCtx.currentTime, 0.05);
+            }
+            customBgmAudio.volume = effectiveVol;
+            bgmMuteIcon.className = bgmMuted || effectiveVol === 0
+                ? 'fa-solid fa-volume-xmark text-xs text-rose-400'
+                : 'fa-solid fa-volume-high text-xs';
+        }
+
+        bgmMuteBtn.addEventListener('click', () => {
+            bgmMuted = !bgmMuted;
+            updateBgmVolume();
+        });
+
+        bgmVolumeSlider.addEventListener('input', e => {
+            bgmVolume = Number(e.target.value) / 100;
+            if (bgmVolume > 0 && bgmMuted) bgmMuted = false;
+            updateBgmVolume();
+        });
+
+        customBgmInput.addEventListener('change', e => {
+            const file = e.target.files[0];
+            if (!file) return;
+            customBgmAudio.src = URL.createObjectURL(file);
+            customBgmAudio.currentTime = Math.min(elapsed, TOTAL_DURATION);
+            customBgmAudio.volume = bgmMuted ? 0 : bgmVolume;
+            useCustomBgm = true;
+            bgmTrackName.textContent = `自訂音樂：${file.name}`;
+            resetBgmBtn.classList.remove('hidden');
+            if (isPlaying) customBgmAudio.play().catch(() => {});
+        });
+
+        resetBgmBtn.addEventListener('click', () => {
+            useCustomBgm = false;
+            customBgmAudio.pause();
+            customBgmAudio.src = '';
+            bgmTrackName.textContent = '內建夢幻鋼琴配樂 (Web Audio 合成)';
+            resetBgmBtn.classList.add('hidden');
+            lastBeatIndex = -1;
+        });
+
+        const subtitles = [
+            { start: 0, end: 8, title: '戴上 VR 頭盔，進入你的專屬音樂殿堂', sub: '沉浸式星空舞台 × 自由切換演奏場景' },
+            { start: 8, end: 16, title: '免購實體鋼琴，降低學習門檻', sub: '無須昂貴樂器與空間限制，隨時隨地開啟練習' },
+            { start: 16, end: 24, title: 'AI 即時糾錯 × 多人線上合奏', sub: '精準手部追蹤回饋，與好友同台共創旋律' },
+            { start: 24, end: 32, title: '虛擬鋼琴家 Virtual Pianist', sub: '讓每個人在虛擬舞台彈出夢想' }
+        ];
+
+        // 音符粒子陣列
+        const particles = Array.from({ length: 42 }, () => ({
+            x: Math.random(),
+            y: Math.random(),
+            vy: 0.04 + Math.random() * 0.09,
+            size: 10 + Math.random() * 14,
+            symbol: ['♪', '♫', '♬', '✦'][Math.floor(Math.random() * 4)],
+            color: ['#00f2fe', '#b54cff', '#ffd166', '#ffffff'][Math.floor(Math.random() * 4)]
+        }));
+
+        function resizeCanvas() {
+            const rect = promoCanvas.getBoundingClientRect();
+            promoCanvas.width = rect.width || 1280;
+            promoCanvas.height = rect.height || 720;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function formatTime(sec) {
+            const s = Math.floor(sec);
+            return `00:${String(s).padStart(2, '0')}`;
+        }
+
+        function drawPromoFrame(now) {
+            const dt = (now - lastFrameTime) / 1000;
+            lastFrameTime = now;
+
+            if (isPlaying) {
+                elapsed += dt;
+                if (elapsed >= TOTAL_DURATION) {
+                    elapsed = 0;
+                    lastBeatIndex = -1;
+                    isPlaying = false;
+                    if (useCustomBgm) {
+                        customBgmAudio.pause();
+                        customBgmAudio.currentTime = 0;
+                    }
+                    bigPlayBtn.classList.remove('hidden');
+                    playIcon.className = 'fa-solid fa-play text-xs';
+                } else if (!useCustomBgm) {
+                    const currentBeat = Math.floor(elapsed * 2); // 每 0.5 秒一拍
+                    if (currentBeat !== lastBeatIndex) {
+                        lastBeatIndex = currentBeat;
+                        triggerBgmBeat(currentBeat);
+                    }
+                }
+                progressSlider.value = (elapsed / TOTAL_DURATION) * 100;
+                currentTimeLabel.textContent = formatTime(elapsed);
+            }
+
+            const w = promoCanvas.width;
+            const h = promoCanvas.height;
+
+            // 背景漸層
+            const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.35, 20, w * 0.5, h * 0.5, w * 0.7);
+            bgGrad.addColorStop(0, '#2a1668');
+            bgGrad.addColorStop(0.55, '#110d2e');
+            bgGrad.addColorStop(1, '#060512');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // 動態舞台光波
+            ctx.save();
+            ctx.strokeStyle = 'rgba(0, 242, 254, 0.25)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 3; i++) {
+                ctx.beginPath();
+                for (let x = 0; x <= w; x += 24) {
+                    const y = h * 0.55 + Math.sin(x * 0.012 + now * 0.002 + i * 1.5) * (20 + i * 12);
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 繪製浮動發光琴鍵
+            const keyCount = 12;
+            const keyW = (w * 0.72) / keyCount;
+            const startX = w * 0.14;
+            const baseY = h * 0.72;
+            for (let i = 0; i < keyCount; i++) {
+                const wave = Math.sin(now * 0.004 + i * 0.7);
+                const lift = wave > 0.55 ? -14 : 0;
+                const x = startX + i * keyW + 3;
+                ctx.fillStyle = wave > 0.55 ? '#00f2fe' : (i % 4 === 0 ? 'rgba(181,76,255,0.6)' : 'rgba(255,255,255,0.16)');
+                ctx.fillRect(x, baseY + lift, keyW - 6, h * 0.13);
+            }
+
+            // 繪製隨音樂節奏跳動的霓虹音浪頻譜
+            if (bgmAnalyser && isPlaying && !useCustomBgm) {
+                bgmAnalyser.getByteFrequencyData(bgmFreqData);
+            }
+            const barCount = 24;
+            const barGap = 4;
+            const barTotalW = w * 0.62;
+            const barW = (barTotalW / barCount) - barGap;
+            const barStartX = (w - barTotalW) / 2;
+            const barBaseY = h * 0.66;
+            for (let i = 0; i < barCount; i++) {
+                let amp = 0.08;
+                if (isPlaying) {
+                    if (bgmAnalyser && !useCustomBgm) {
+                        amp = Math.max(0.08, bgmFreqData[i % bgmFreqData.length] / 255);
+                    } else {
+                        amp = 0.15 + Math.abs(Math.sin(now * 0.008 + i * 0.5)) * 0.55;
+                    }
+                }
+                const barH = Math.max(4, amp * (h * 0.14));
+                const bx = barStartX + i * (barW + barGap);
+                const grad = ctx.createLinearGradient(0, barBaseY - barH, 0, barBaseY);
+                grad.addColorStop(0, '#00f2fe');
+                grad.addColorStop(0.5, '#b54cff');
+                grad.addColorStop(1, '#ffd166');
+                ctx.fillStyle = grad;
+                ctx.globalAlpha = isPlaying ? 0.85 : 0.3;
+                ctx.fillRect(bx, barBaseY - barH, barW, barH);
+            }
+            ctx.globalAlpha = 1;
+
+            // 繪製漂浮音符粒子
+            particles.forEach(p => {
+                if (isPlaying) p.y -= p.vy * dt;
+                if (p.y < -0.05) p.y = 1.05;
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = 0.7;
+                ctx.font = `${p.size}px sans-serif`;
+                ctx.fillText(p.symbol, p.x * w, p.y * h);
+            });
+            ctx.globalAlpha = 1;
+
+            // 繪製目前字幕
+            const activeSub = subtitles.find(s => elapsed >= s.start && elapsed < s.end) || subtitles[0];
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `900 ${Math.max(20, Math.floor(w * 0.042))}px "Noto Sans TC", sans-serif`;
+            ctx.fillText(activeSub.title, w * 0.5, h * 0.41);
+
+            ctx.fillStyle = '#ffd166';
+            ctx.font = `600 ${Math.max(13, Math.floor(w * 0.022))}px "Noto Sans TC", sans-serif`;
+            ctx.fillText(activeSub.sub, w * 0.5, h * 0.49);
+
+            requestAnimationFrame(drawPromoFrame);
+        }
+
+        function togglePlayback() {
+            isPlaying = !isPlaying;
+            if (isPlaying) {
+                initBgmEngine();
+                if (useCustomBgm) {
+                    customBgmAudio.currentTime = elapsed;
+                    customBgmAudio.play().catch(() => {});
+                } else {
+                    lastBeatIndex = -1;
+                }
+                bigPlayBtn.classList.add('hidden');
+                playIcon.className = 'fa-solid fa-pause text-xs';
+            } else {
+                if (useCustomBgm) customBgmAudio.pause();
+                playIcon.className = 'fa-solid fa-play text-xs';
+            }
+        }
+
+        bigPlayBtn.addEventListener('click', togglePlayback);
+        togglePlayBtn.addEventListener('click', togglePlayback);
+        progressSlider.addEventListener('input', e => {
+            elapsed = (e.target.value / 100) * TOTAL_DURATION;
+            lastBeatIndex = -1;
+            if (useCustomBgm) customBgmAudio.currentTime = elapsed;
+            currentTimeLabel.textContent = formatTime(elapsed);
+        });
+        fullscreenBtn.addEventListener('click', () => {
+            if (!document.fullscreenElement) playerContainer.requestFullscreen?.();
+            else document.exitFullscreen?.();
+        });
+
+        // 切換內建概念片 / 自訂影片模式
+        modeCanvasBtn.addEventListener('click', () => {
+            modeCanvasBtn.className = 'px-4 py-1.5 rounded-full text-xs font-bold bg-neon-cyan text-space-950 transition-all';
+            modeCustomBtn.className = 'px-4 py-1.5 rounded-full text-xs font-bold bg-white/10 text-slate-200 hover:bg-white/20 transition-all';
+            customVideoPanel.classList.add('hidden');
+            bgmSettingsBar.classList.remove('hidden');
+            promoCanvas.classList.remove('hidden');
+            canvasControls.classList.remove('hidden');
+            customHtmlVideo.classList.add('hidden');
+            customHtmlVideo.pause();
+            customYoutubeFrame.classList.add('hidden');
+            customYoutubeFrame.src = '';
+            if (!isPlaying) bigPlayBtn.classList.remove('hidden');
+        });
+
+        modeCustomBtn.addEventListener('click', () => {
+            modeCustomBtn.className = 'px-4 py-1.5 rounded-full text-xs font-bold bg-neon-cyan text-space-950 transition-all';
+            modeCanvasBtn.className = 'px-4 py-1.5 rounded-full text-xs font-bold bg-white/10 text-slate-200 hover:bg-white/20 transition-all';
+            customVideoPanel.classList.remove('hidden');
+            bgmSettingsBar.classList.add('hidden');
+            isPlaying = false;
+            if (useCustomBgm) customBgmAudio.pause();
+            playIcon.className = 'fa-solid fa-play text-xs';
+        });
+
+        function extractYouTubeId(url) {
+            const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/);
+            return m ? m[1] : null;
+        }
+
+        loadVideoUrlBtn.addEventListener('click', () => {
+            const url = customVideoUrl.value.trim();
+            if (!url) return;
+            promoCanvas.classList.add('hidden');
+            canvasControls.classList.add('hidden');
+            bigPlayBtn.classList.add('hidden');
+
+            const ytId = extractYouTubeId(url);
+            if (ytId) {
+                customHtmlVideo.classList.add('hidden');
+                customYoutubeFrame.classList.remove('hidden');
+                customYoutubeFrame.src = `https://www.youtube.com/embed/${ytId}?autoplay=1`;
+            } else {
+                customYoutubeFrame.classList.add('hidden');
+                customYoutubeFrame.src = '';
+                customHtmlVideo.classList.remove('hidden');
+                customHtmlVideo.src = url;
+                customHtmlVideo.play().catch(() => {});
+            }
+        });
+
+        localVideoInput.addEventListener('change', e => {
+            const file = e.target.files[0];
+            if (!file) return;
+            promoCanvas.classList.add('hidden');
+            canvasControls.classList.add('hidden');
+            bigPlayBtn.classList.add('hidden');
+            customYoutubeFrame.classList.add('hidden');
+            customHtmlVideo.classList.remove('hidden');
+            customHtmlVideo.src = URL.createObjectURL(file);
+            customHtmlVideo.play().catch(() => {});
+        });
+
+        /* ============================
+           3. 互動霓虹虛擬鋼琴 (Web Audio API)
+        ============================ */
+        const pianoKeys = [
+            { note: 'C4', label: 'Do', key: 'a', freq: 261.63, type: 'white' },
+            { note: 'C#4', label: 'Do#', key: 'w', freq: 277.18, type: 'black' },
+            { note: 'D4', label: 'Re', key: 's', freq: 293.66, type: 'white' },
+            { note: 'D#4', label: 'Re#', key: 'e', freq: 311.13, type: 'black' },
+            { note: 'E4', label: 'Mi', key: 'd', freq: 329.63, type: 'white' },
+            { note: 'F4', label: 'Fa', key: 'f', freq: 349.23, type: 'white' },
+            { note: 'F#4', label: 'Fa#', key: 't', freq: 369.99, type: 'black' },
+            { note: 'G4', label: 'Sol', key: 'g', freq: 392.00, type: 'white' },
+            { note: 'G#4', label: 'Sol#', key: 'y', freq: 415.30, type: 'black' },
+            { note: 'A4', label: 'La', key: 'h', freq: 440.00, type: 'white' },
+            { note: 'A#4', label: 'La#', key: 'u', freq: 466.16, type: 'black' },
+            { note: 'B4', label: 'Si', key: 'j', freq: 493.88, type: 'white' },
+            { note: 'C5', label: 'Do+', key: 'k', freq: 523.25, type: 'white' }
+        ];
+
+        const pianoKeyboard = document.getElementById('pianoKeyboard');
+        const noteStage = document.getElementById('noteStage');
+        const lastPlayedNote = document.getElementById('lastPlayedNote');
+        const playDemoSongBtn = document.getElementById('playDemoSongBtn');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const soundIcon = document.getElementById('soundIcon');
+
+        let audioCtx = null;
+        let soundEnabled = true;
+
+        function playTone(freq) {
+            if (!soundEnabled) return;
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+            gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.32, audioCtx.currentTime + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.9);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.92);
+        }
+
+        function spawnNoteEffect(noteObj) {
+            lastPlayedNote.textContent = `♪ ${noteObj.label} (${noteObj.note})`;
+            const el = document.createElement('span');
+            el.className = 'floating-note text-2xl font-black';
+            el.textContent = ['♪', '♫', '♬'][Math.floor(Math.random() * 3)];
+            const colors = ['#00f2fe', '#b54cff', '#ffd166'];
+            el.style.color = colors[Math.floor(Math.random() * colors.length)];
+            el.style.left = `${20 + Math.random() * 60}%`;
+            el.style.bottom = '12px';
+            el.style.setProperty('--drift', `${(Math.random() - 0.5) * 90}px`);
+            noteStage.appendChild(el);
+            setTimeout(() => el.remove(), 1200);
+        }
+
+        function triggerKey(noteObj, el) {
+            playTone(noteObj.freq);
+            spawnNoteEffect(noteObj);
+            if (el) {
+                el.classList.add('active');
+                setTimeout(() => el.classList.remove('active'), 180);
+            }
+        }
+
+        // 建立白鍵與黑鍵排版
+        const whiteWrapper = document.createElement('div');
+        whiteWrapper.className = 'flex w-full h-full';
+        const keyElements = {};
+
+        pianoKeys.filter(k => k.type === 'white').forEach((k, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'piano-key-white flex-1 h-full flex flex-col justify-end items-center pb-3 text-slate-700 font-bold text-xs cursor-pointer';
+            btn.innerHTML = `<span>${k.label}</span><span class="mt-1 px-1.5 py-0.5 rounded bg-slate-200 text-[10px] font-mono">${k.key.toUpperCase()}</span>`;
+            btn.addEventListener('pointerdown', () => triggerKey(k, btn));
+            whiteWrapper.appendChild(btn);
+            keyElements[k.key] = { obj: k, el: btn };
+        });
+        pianoKeyboard.appendChild(whiteWrapper);
+
+        // 黑鍵絕對定位
+        const blackPositions = { 'C#4': 10, 'D#4': 22.5, 'F#4': 47.5, 'G#4': 60, 'A#4': 72.5 };
+        pianoKeys.filter(k => k.type === 'black').forEach(k => {
+            const btn = document.createElement('button');
+            btn.className = 'piano-key-black absolute top-0 w-[8%] h-[60%] flex flex-col justify-end items-center pb-2 text-slate-200 text-[10px] font-mono cursor-pointer';
+            btn.style.left = `${blackPositions[k.note]}%`;
+            btn.textContent = k.key.toUpperCase();
+            btn.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+                triggerKey(k, btn);
+            });
+            pianoKeyboard.appendChild(btn);
+            keyElements[k.key] = { obj: k, el: btn };
+        });
+
+        // 鍵盤彈奏監聽
+        window.addEventListener('keydown', e => {
+            if (e.repeat || e.target.tagName === 'INPUT') return;
+            const entry = keyElements[e.key.toLowerCase()];
+            if (entry) triggerKey(entry.obj, entry.el);
+        });
+
+        // 示範曲目：小星星片段
+        playDemoSongBtn.addEventListener('click', () => {
+            const song = ['a', 'a', 'g', 'g', 'h', 'h', 'g', null, 'f', 'f', 'd', 'd', 's', 's', 'a'];
+            song.forEach((k, i) => {
+                setTimeout(() => {
+                    if (k && keyElements[k]) {
+                        triggerKey(keyElements[k].obj, keyElements[k].el);
+                    }
+                }, i * 320);
+            });
+        });
+
+        soundToggleBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundIcon.className = soundEnabled ? 'fa-solid fa-volume-high mr-1 text-neon-cyan' : 'fa-solid fa-volume-xmark mr-1 text-rose-400';
+            soundToggleBtn.lastChild.textContent = soundEnabled ? '音效開啟' : '音效靜音';
+        });
+
+        /* ============================
+           4. 搶先預約表單處理
+        ============================ */
+        const reserveForm = document.getElementById('reserveForm');
+        const reserveSuccess = document.getElementById('reserveSuccess');
+        reserveForm.addEventListener('submit', e => {
+            e.preventDefault();
+            reserveSuccess.classList.remove('hidden');
+            reserveForm.reset();
+        });
+
+        // 啟動 Canvas 動畫
+        window.onload = function () {
+            resizeCanvas();
+            lastFrameTime = performance.now();
+            requestAnimationFrame(drawPromoFrame);
+        };
+    </script>
+</body>
+</html>
